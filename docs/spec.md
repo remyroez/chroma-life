@@ -154,7 +154,7 @@ export function cellHash(
   y: number,
   salt: number,
 ): number {
-  let h = (seed ^ 0x9e3779b9) >>> 0;
+  let h = mix32((seed ^ 0x9e3779b9) >>> 0);
   h = mix32((h ^ (step >>> 0)) >>> 0);
   h = mix32((h ^ (x | 0)) >>> 0);
   h = mix32((h ^ (y | 0)) >>> 0);
