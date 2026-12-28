@@ -6,6 +6,7 @@ export * from './engine';
 export * from './finite-world';
 export * from './hash';
 export * from './options';
+export * from './presets/patterns';
 export * from './presets/rules';
 export * from './rule';
 export * from './types';
