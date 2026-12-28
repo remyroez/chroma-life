@@ -1,4 +1,10 @@
-import { DEMO_SCENARIOS, formatHexColor, PATTERN_STAMPS, parseHexColor } from '../../core';
+import {
+  DEMO_SCENARIOS,
+  formatHexColor,
+  formatRule,
+  PATTERN_STAMPS,
+  parseHexColor,
+} from '../../core';
 import type { RendererBackend } from '../../renderer';
 import { useController, useStore } from '../controller/context';
 import type { Tool } from '../controller/controller';
@@ -117,7 +123,7 @@ export function ToolPalette() {
         <div className="flex gap-1">
           <select
             aria-label="スタンプ"
-            className={fieldClass}
+            className={`${fieldClass} min-w-0`}
             value={ui.stampId}
             onChange={(e) => {
               controller.setBrush({ stampId: e.target.value, tool: 'stamp' });
@@ -129,6 +135,9 @@ export function ToolPalette() {
                 {stamp.name}
               </option>
             ))}
+            {ui.customStamp && (
+              <option value={ui.customStamp.id}>RLE: {ui.customStamp.name}</option>
+            )}
           </select>
           <Button
             className="shrink-0"
@@ -138,6 +147,14 @@ export function ToolPalette() {
             回転 {ui.stampRotation * 90}°
           </Button>
         </div>
+        {ui.stampId === ui.customStamp?.id && ui.customStamp.rule !== undefined && (
+          <p className="text-slate-400 text-xs">
+            ルール: {formatRule(ui.customStamp.rule)}（RLE ヘッダ）
+          </p>
+        )}
+        {ui.customStamp && (
+          <Button onClick={() => controller.removeCustomStamp()}>RLE スタンプを削除</Button>
+        )}
       </Section>
 
       <Section title="デモシナリオ">

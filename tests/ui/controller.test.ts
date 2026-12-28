@@ -84,6 +84,27 @@ function attach(controller: SimulationController) {
   };
 }
 
+it('JSON から最大世代に到達してもフレーム処理を壊さず、クリアして再開できる', () => {
+  const controller = new SimulationController();
+  const { advance, detach, render } = attach(controller);
+  const json = JSON.parse(controller.exportJson(''));
+  json.world.step = Number.MAX_SAFE_INTEGER - 1;
+  controller.importJson(JSON.stringify(json));
+  controller.setMaxSpeed(true);
+  controller.togglePlay();
+  advance(120);
+  expect(controller.stats.getSnapshot().stepCount).toBe(Number.MAX_SAFE_INTEGER);
+  expect(controller.ui.getSnapshot().playing).toBe(false);
+  controller.togglePlay();
+  controller.stepOnce();
+  expect(controller.ui.getSnapshot().playing).toBe(false);
+  controller.clear();
+  controller.stepOnce();
+  advance(10);
+  expect(render.mock.lastCall?.[0].stepCount).toBe(1);
+  detach();
+});
+
 it('Rule Hash の回転スタンプは有限範囲に切り詰め、プレビュー通りに配置する', () => {
   const controller = new SimulationController();
   controller.clear();

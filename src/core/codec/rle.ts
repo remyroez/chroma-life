@@ -13,6 +13,17 @@ export interface RlePattern {
   cells: Array<[number, number]>;
 }
 
+/** 展開後の生存セル数の上限（ブラウザのフリーズ防止） */
+export const MAX_RLE_CELLS = 2_000_000;
+
+/** 旧式の `S/B`（例: `23/3`） */
+const LEGACY_RULE = /^([0-8]*)\/([0-8]*)$/;
+
+function parseHeaderRule(text: string): { rule: number; strippedB0: boolean } {
+  const legacy = LEGACY_RULE.exec(text.replace(/\s+/g, ''));
+  return parseRuleLenient(legacy ? `B${legacy[2]}/S${legacy[1]}` : text);
+}
+
 const HEADER = /^x\s*=\s*(\d+)\s*,\s*y\s*=\s*(\d+)\s*(?:,\s*rule\s*=\s*(.+))?$/i;
 
 /**
@@ -45,33 +56,37 @@ export function parseRle(text: string): RlePattern {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)) {
     throw new RangeError('RLE の寸法が安全な整数の上限を超えます');
   }
-  const parsedRule = header[3] === undefined ? undefined : parseRuleLenient(header[3]);
+  const parsedRule = header[3] === undefined ? undefined : parseHeaderRule(header[3]);
 
   const cells: Array<[number, number]> = [];
   let x = 0;
   let y = 0;
-  let digits = '';
+  let count: number | undefined;
   let terminated = false;
   for (const token of body) {
     if (/\s/.test(token)) continue;
     if (token >= '0' && token <= '9') {
-      digits += token;
+      count = (count ?? 0) * 10 + Number(token);
+      if (!Number.isSafeInteger(count))
+        throw new Error('RLE のランレングスが安全な整数の上限を超えます');
       continue;
     }
     if (token === '!') {
-      if (digits !== '') throw new Error('RLE の終端 "!" の前に余分な数値があります');
+      if (count !== undefined) throw new Error('RLE の終端 "!" の前に余分な数値があります');
       terminated = true;
       break;
     }
-    const run = digits === '' ? 1 : Number(digits);
-    digits = '';
-    if (!Number.isSafeInteger(run) || run < 1)
-      throw new Error('RLE のランレングスは 1 以上の安全な整数が必要です');
+    const run = count ?? 1;
+    count = undefined;
+    if (run < 1) throw new Error('RLE のランレングスは 1 以上の安全な整数が必要です');
     if (token === 'b') {
       x += run;
     } else if (token === 'o') {
       if (x + run > width || y >= height) {
         throw new Error(`RLE の生存セルがヘッダの寸法 ${width}x${height} を超えています`);
+      }
+      if (run > MAX_RLE_CELLS - cells.length) {
+        throw new RangeError(`RLE の生存セルが上限（${MAX_RLE_CELLS} 個）を超えています`);
       }
       for (let i = 0; i < run; i++) cells.push([x++, y]);
     } else if (token === '$') {

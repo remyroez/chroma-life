@@ -9,17 +9,33 @@ const TOOL_KEYS: Readonly<Record<string, Tool>> = {
   h: 'hand',
 };
 
+function isEditingText({ target }: KeyboardEvent): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.matches('input,textarea,select') || target.isContentEditable)
+  );
+}
+
 function ignoreShortcut(event: KeyboardEvent): boolean {
-  const target = event.target;
   return (
     event.defaultPrevented ||
     event.isComposing ||
     event.metaKey ||
     event.ctrlKey ||
     event.altKey ||
-    (target instanceof HTMLElement &&
-      (target.matches('input,textarea,select') || target.isContentEditable))
+    isEditingText(event)
   );
+}
+
+/** `Cmd/Ctrl + Z`、`Cmd/Ctrl + Shift + Z`、`Ctrl + Y` を判定する。 */
+function historyShortcut(event: KeyboardEvent): 'undo' | 'redo' | null {
+  if (event.defaultPrevented || event.isComposing || event.altKey || isEditingText(event)) {
+    return null;
+  }
+  const key = event.key.toLowerCase();
+  if ((event.metaKey || event.ctrlKey) && key === 'z') return event.shiftKey ? 'redo' : 'undo';
+  if (event.ctrlKey && !event.metaKey && !event.shiftKey && key === 'y') return 'redo';
+  return null;
 }
 
 export function useKeyboard(controller: SimulationController): void {
@@ -27,6 +43,23 @@ export function useKeyboard(controller: SimulationController): void {
     const { space } = controller;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      const { modal } = controller.ui.getSnapshot();
+      if (modal) {
+        // モーダル内の操作（Space でのボタン押下や入力）は妨げない
+        if (event.isComposing || event.defaultPrevented || event.repeat) return;
+        const closeHelp = modal === 'help' && event.key === '?' && !ignoreShortcut(event);
+        if (event.key === 'Escape' || closeHelp) {
+          event.preventDefault();
+          controller.closeModal();
+        }
+        return;
+      }
+      const action = historyShortcut(event);
+      if (action) {
+        event.preventDefault();
+        controller[action]();
+        return;
+      }
       if (ignoreShortcut(event)) return;
       if (event.code === 'Space') {
         event.preventDefault();
@@ -44,6 +77,7 @@ export function useKeyboard(controller: SimulationController): void {
       if (event.repeat) return;
       const tool = TOOL_KEYS[key];
       if (tool) controller.setBrush({ tool });
+      else if (key === '?') controller.openModal('help');
       else if (key === 'r') controller.rotateStamp();
       else if (key === 'v') controller.toggleMode();
       else if (key === 'g') controller.toggleGrid();
@@ -54,7 +88,7 @@ export function useKeyboard(controller: SimulationController): void {
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || !space.held) return;
       space.held = false;
-      if (ignoreShortcut(event)) return;
+      if (ignoreShortcut(event) || controller.ui.getSnapshot().modal) return;
       event.preventDefault();
       if (!space.usedForPan) controller.togglePlay();
     };

@@ -159,7 +159,7 @@ function parseMeta(value: unknown): WorldMeta {
  * JSON v1（文字列またはパース済みオブジェクト）を検証し、エンジンを生成せずに復元データを返す。
  * `B0` を含むルール、範囲外の座標・インデックス、重複座標はすべてエラー。
  */
-export function parseWorldJson(input: unknown): ParsedWorld {
+export function parseWorldJson(input: unknown, maxCells = Infinity): ParsedWorld {
   let data = input;
   if (typeof input === 'string') {
     try {
@@ -171,6 +171,12 @@ export function parseWorldJson(input: unknown): ParsedWorld {
   const root = asRecord(data, 'ルート');
   if (root.format !== JSON_FORMAT) fail('format', ` "${JSON_FORMAT}" `);
   if (root.version !== JSON_VERSION) fail('version', ` ${JSON_VERSION} `);
+
+  // パレット解決や重複検査でセル数に比例する領域を確保する前に判定する。
+  const rawCells = asArray(root.cells, 'cells');
+  if (rawCells.length > maxCells) {
+    throw new RangeError(`セル数が上限（${maxCells} 個）を超えています`);
+  }
 
   const meta = parseMeta(root.meta);
   const world = asRecord(root.world, 'world');
@@ -213,7 +219,6 @@ export function parseWorldJson(input: unknown): ParsedWorld {
   const [minX, maxX] = finite ? [0, options.width - 1] : [INT32_MIN, INT32_MAX];
   const [minY, maxY] = finite ? [0, options.height - 1] : [INT32_MIN, INT32_MAX];
   const seen = new Map<number, Set<number>>();
-  const rawCells = asArray(root.cells, 'cells');
   if (finite && rawCells.length > options.width * options.height)
     fail('cells', '盤面の容量以内の配列');
   const cells = Array.from(rawCells, (value, i): ParsedWorld['cells'][number] => {

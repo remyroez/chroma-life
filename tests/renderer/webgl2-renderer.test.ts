@@ -9,6 +9,7 @@ import {
   WebGL2Renderer,
 } from '../../src/renderer';
 import { UNUSED_FRAME_LIMIT } from '../../src/renderer/chunk-texture-cache';
+import { SimulationController } from '../../src/ui/controller/controller';
 
 /** 生成・削除を追跡し、転送内容を記録する最小の WebGL2 モック。定数は名前の文字列で代用する。 */
 function createGl({ compiles = true } = {}) {
@@ -97,9 +98,61 @@ const spawn = (engine: WorldEngine, x: number, y: number, color = COLOR) =>
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('差分アップロード', () => {
+  it.each(['finite', 'infinite'] as const)(
+    '%s のクリア履歴が描画・世代・ホバーと同期する',
+    (topology) => {
+      let frame: FrameRequestCallback = () => {};
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        frame = cb;
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', () => {});
+      const { gl, uploads, live } = createGl();
+      const c = new SimulationController();
+      const detach = c.attach(createCanvas((type) => (type === 'webgl2' ? gl : null)));
+      c.clear();
+      c.resizeWorld(32, 32);
+      c.setTopology(topology);
+      c.resize(320, 320, 1);
+      c.stepOnce();
+      c.setBrush({ brushColor: COLOR });
+      const pos = { x: 0, y: 0 };
+      c.setHover(pos);
+      c.stroke(pos, pos);
+      frame(0);
+      expect(uploads.at(-1)?.data.slice(0, 4)).toEqual(rgba(COLOR));
+      const stats = vi.fn();
+      const unsubscribe = c.stats.subscribe(stats);
+      c.clear();
+      c.setOptions({ worldSeed: 9 });
+      frame(0);
+      expect(c.hover.getSnapshot().cell?.alive).toBe(false);
+      c.undo();
+      frame(0);
+      expect(gl.deleteTexture).toHaveBeenCalledOnce();
+      expect(uploads).toHaveLength(2);
+      expect(uploads[1]?.data.slice(0, 4)).toEqual(rgba(COLOR));
+      expect(c.hover.getSnapshot().cell).toMatchObject({ alive: true, color: COLOR });
+      expect(c.stats.getSnapshot()).toMatchObject({ stepCount: 1, population: 1 });
+      expect(c.ui.getSnapshot()).toMatchObject({
+        playing: false,
+        activeBackend: 'webgl2',
+        options: { topology, worldSeed: 9 },
+      });
+      c.redo();
+      frame(0);
+      expect(c.stats.getSnapshot()).toMatchObject({ stepCount: 0, population: 0 });
+      expect(c.hover.getSnapshot().cell?.alive).toBe(false);
+      expect(stats).toHaveBeenCalled();
+      unsubscribe();
+      detach();
+      expect(live.size).toBe(0);
+    },
+  );
   it('version が変わったチャンクだけを RGBA 順で転送する', () => {
     const { renderer, engine, uploads, gl } = setup();
     const camera = new Camera(32, 16, 4);

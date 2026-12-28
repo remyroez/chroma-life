@@ -39,8 +39,13 @@ export interface DemoScenario {
 /** 最小座標が (0, 0) になるように平行移動する。 */
 function normalizeCells(cells: readonly CellOffset[]): CellOffset[] {
   if (cells.length === 0) return [];
-  const minX = Math.min(...cells.map(([x]) => x));
-  const minY = Math.min(...cells.map(([, y]) => y));
+  // 大きなパターンでは `Math.min(...array)` が引数の上限を超える
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const [x, y] of cells) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+  }
   return cells.map(([x, y]) => [x - minX, y - minY] as const);
 }
 

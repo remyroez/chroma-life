@@ -42,12 +42,14 @@ export function useCanvasInput(
     };
     const beginTool = (id: number, p: Point) => {
       const cell = cellOf(p);
+      controller.beginStroke();
       controller.stroke(cell, cell);
       controller.click(cell);
       gesture = { type: 'draw', id, lastCell: cell };
     };
 
     const onPointerDown = (event: PointerEvent) => {
+      if (controller.ui.getSnapshot().modal) return;
       const p = local(event);
       const touch = event.pointerType === 'touch';
       if (!touch && event.button !== 0 && event.button !== 1) return;
@@ -58,6 +60,7 @@ export function useCanvasInput(
       pointers.set(event.pointerId, p);
 
       if (pointers.size === 2) {
+        controller.endStroke();
         gesture = { type: 'pinch', ...pinchState() };
         controller.setPointer(null);
         return;
@@ -76,6 +79,7 @@ export function useCanvasInput(
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      if (controller.ui.getSnapshot().modal) return;
       const p = local(event);
       if (pointers.has(event.pointerId)) pointers.set(event.pointerId, p);
 
@@ -120,22 +124,29 @@ export function useCanvasInput(
           beginTool(event.pointerId, gesture.start);
         }
         gesture = { type: 'idle' };
+        controller.endStroke();
       }
       if (event.pointerType === 'touch' || event.type !== 'pointerup') controller.setPointer(null);
     };
 
-    const cancelGesture = () => {
+    const releaseGesture = () => {
       gesture = { type: 'idle' };
       for (const id of pointers.keys()) {
         if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
       }
       pointers.clear();
+    };
+    const unsubscribe = controller.onGestureInterrupt(releaseGesture);
+    const cancelGesture = () => {
+      releaseGesture();
+      controller.endStroke();
       controller.setPointer(null);
     };
 
     const onPointerLeave = () => controller.setPointer(null);
 
     const onWheel = (event: WheelEvent) => {
+      if (controller.ui.getSnapshot().modal) return;
       event.preventDefault();
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
@@ -157,6 +168,7 @@ export function useCanvasInput(
     element.addEventListener('mousedown', preventDefault);
     element.addEventListener('contextmenu', preventDefault);
     return () => {
+      unsubscribe();
       window.removeEventListener('blur', cancelGesture);
       cancelGesture();
       element.removeEventListener('pointerdown', onPointerDown);

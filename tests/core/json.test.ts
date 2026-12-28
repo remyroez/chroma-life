@@ -29,6 +29,13 @@ function sample() {
 }
 
 describe('JSON v1', () => {
+  it('指定した上限ちょうどまで受け入れ、超過時はセル展開前に拒否する', () => {
+    const json = serializeWorldToJson(sample());
+    expect(parseWorldJson(json, json.cells.length).cells).toHaveLength(json.cells.length);
+    expect(() => parseWorldJson({ ...json, cells: new Array(4_194_305) }, 4_194_304)).toThrow(
+      '上限',
+    );
+  });
   it('文字列経由で完全に往復し、その後の進行も一致する', () => {
     const engine = sample();
     const json = serializeWorldToJson(engine, { name: 'テスト' });
