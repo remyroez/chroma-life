@@ -28,6 +28,10 @@
 * 複数ワーカーが同時にファイルを編集する場合は `--worktree new-child` 等で Git worktree を分離し、編集競合を防ぐ。
 * 実装後のレビューやテスト検証を Codex に依頼する場合は、独立した視点でチェックできるよう対象範囲と確認観点（仕様との整合、境界条件、性能など）を明示する。
 * ディスパッチされたワーカーは、指定されたスコープと確定仕様を厳守し、完了時は変更ファイル・検証コマンドの結果・残課題を簡潔に報告する。
+* **モデル／effort の使い分け基準**（`--model` と `--effort` を都度指定。ミスや手戻りが多い場合は上位モデル・高 effort へ再検討する）：
+  * 高難度・重要（疎チャンク、WebGL2、厳密な独立レビュー等）：Claude `claude-opus-5-6` (`high`) / Codex `gpt-6.3-astra` (`high`)
+  * 標準実装（Canvas2D 描画、UI コンポーネント、通常テスト等）：Claude `claude-sonnet-5-6` (`medium`) / Codex `gpt-6.3-astra` (`medium`)
+  * 軽量・定型（データ追加、軽微な修正・確認等）：Claude `claude-haiku-5-5` (`low`) / Codex `gpt-6.2-sol` (`low`)
 
 ---
 
