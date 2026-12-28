@@ -1,13 +1,8 @@
 import { aggregate, type BirthAttributes, resolveBirthAttributes } from './blend';
 import { createDefaultWorldOptions, mergeWorldOptions } from './options';
 import { allowsBirth, allowsSurvival, maskRule } from './rule';
+import { assertInitialStep, assertStepCount, DEAD_CELL, NEIGHBOR_DX, NEIGHBOR_DY } from './shared';
 import type { CellSnapshot, ChunkView, WorldEngine, WorldOptions } from './types';
-
-/** 固定 8 近傍走査順：NW, N, NE, W, E, SW, S, SE */
-const NEIGHBOR_DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const NEIGHBOR_DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
-
-const DEAD_CELL: CellSnapshot = Object.freeze({ alive: false, color: 0, rule: 0 });
 
 interface CellBuffer {
   readonly alive: Uint8Array;
@@ -55,9 +50,7 @@ export class FiniteWorldEngine implements WorldEngine {
     if (resolved.topology !== 'finite') {
       throw new Error('FiniteWorldEngine には topology: "finite" が必要です');
     }
-    if (!Number.isSafeInteger(initialStep) || initialStep < 0) {
-      throw new RangeError(`開始ステップは 0 以上の整数が必要です: ${initialStep}`);
-    }
+    assertInitialStep(initialStep);
     this.options = Object.freeze(resolved);
     this.width = resolved.width;
     this.height = resolved.height;
@@ -97,12 +90,7 @@ export class FiniteWorldEngine implements WorldEngine {
   }
 
   step(count = 1): void {
-    if (!Number.isSafeInteger(count) || count < 0) {
-      throw new RangeError(`ステップ数は 0 以上の整数が必要です: ${count}`);
-    }
-    if (count > Number.MAX_SAFE_INTEGER - this.steps) {
-      throw new RangeError('世代数が安全な整数の上限を超えます');
-    }
+    assertStepCount(count, this.steps);
     for (let i = 0; i < count; i++) this.stepOnce();
   }
 
@@ -168,6 +156,7 @@ export class FiniteWorldEngine implements WorldEngine {
     visitor: (chunk: ChunkView) => void,
   ): void {
     if (this.alivePopulation === 0) return;
+    if (minX > maxX || minY > maxY) return;
     if (!(maxX >= 0 && maxY >= 0 && minX < this.width && minY < this.height)) return;
     visitor({
       cx: 0,

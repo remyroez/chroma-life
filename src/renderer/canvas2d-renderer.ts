@@ -1,36 +1,13 @@
 import type { ChunkView, WorldEngine } from '../core';
 import { getRuleDisplayColor } from './rule-color';
+import { createScreenAxis, GRID_MIN_CELL_SIZE, toPixel } from './screen';
 import type { Camera, RenderOptions, WorldRenderer } from './types';
 
 /** これ以上のセルサイズ（CSS px）では `fillRect`、未満では `ImageData` で描画する */
 const FILL_RECT_MIN_CELL_SIZE = 3;
-const GRID_MIN_CELL_SIZE = 6;
-const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
-
-/** 0x00RRGGBB → `ImageData` の Uint32 表現（不透明） */
-function toPixel(color: number): number {
-  const r = (color >>> 16) & 0xff;
-  const g = (color >>> 8) & 0xff;
-  const b = color & 0xff;
-  return (
-    (LITTLE_ENDIAN
-      ? (0xff << 24) | (b << 16) | (g << 8) | r
-      : (r << 24) | (g << 16) | (b << 8) | 0xff) >>> 0
-  );
-}
 
 function toCss(color: number): string {
   return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
-}
-
-/** 物理サイズは軸ごとに整数化されるため、実際のバッファ寸法で変換する。 */
-function axis(center: number, cellSize: number, cssSize: number, pixels: number) {
-  const scale = (cellSize * pixels) / cssSize;
-  const edge = (value: number) => Math.round((value - center) * scale + pixels / 2);
-  // 1px 未満ではセル中心を含むピクセルを採用し、右端・下端での欠落を防ぐ。
-  const start =
-    scale >= 1 ? edge : (value: number) => Math.floor((value + 0.5 - center) * scale + pixels / 2);
-  return { edge, start };
 }
 
 export class Canvas2DRenderer implements WorldRenderer {
@@ -111,8 +88,8 @@ export class Canvas2DRenderer implements WorldRenderer {
 
   private transform(camera: Camera) {
     return {
-      x: axis(camera.x, camera.cellSize, this.width, this.canvas.width),
-      y: axis(camera.y, camera.cellSize, this.height, this.canvas.height),
+      x: createScreenAxis(camera.x, camera.cellSize, this.width, this.canvas.width),
+      y: createScreenAxis(camera.y, camera.cellSize, this.height, this.canvas.height),
     };
   }
 

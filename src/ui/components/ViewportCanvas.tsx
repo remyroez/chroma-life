@@ -4,10 +4,11 @@ import { useCanvasInput } from '../hooks/useCanvasInput';
 
 export function ViewportCanvas() {
   const controller = useController();
-  const { tool } = useStore(controller.ui);
+  const { tool, preferredBackend } = useStore(controller.ui);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 描画方式を変えると canvas が作り直されるため、再接続する
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -29,7 +30,7 @@ export function ViewportCanvas() {
       window.removeEventListener('resize', resize);
       detach();
     };
-  }, [controller]);
+  }, [controller, preferredBackend]);
 
   useCanvasInput(containerRef, controller);
 
@@ -40,7 +41,8 @@ export function ViewportCanvas() {
         tool === 'hand' ? 'cursor-grab' : 'cursor-crosshair'
       }`}
     >
-      <canvas ref={canvasRef} className="block" />
+      {/* 1 つの canvas は 1 種類のコンテキストしか持てないため、描画方式ごとに要素を分ける */}
+      <canvas key={preferredBackend} ref={canvasRef} className="block" />
     </div>
   );
 }

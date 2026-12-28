@@ -1,3 +1,4 @@
+import { INT32_MAX, INT32_MIN } from '../chunk';
 import { formatHexColor, parseHexColor } from '../color';
 import { createWorldEngine } from '../engine';
 import { createDefaultWorldOptions, OPTION_VALUES } from '../options';
@@ -209,8 +210,8 @@ export function parseWorldJson(input: unknown): ParsedWorld {
   );
 
   const finite = topology === 'finite';
-  const [minX, maxX] = finite ? [0, options.width - 1] : [-0x80000000, 0x7fffffff];
-  const [minY, maxY] = finite ? [0, options.height - 1] : [-0x80000000, 0x7fffffff];
+  const [minX, maxX] = finite ? [0, options.width - 1] : [INT32_MIN, INT32_MAX];
+  const [minY, maxY] = finite ? [0, options.height - 1] : [INT32_MIN, INT32_MAX];
   const seen = new Map<number, Set<number>>();
   const rawCells = asArray(root.cells, 'cells');
   if (finite && rawCells.length > options.width * options.height)

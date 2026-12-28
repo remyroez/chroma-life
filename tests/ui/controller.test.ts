@@ -63,10 +63,15 @@ function attach(controller: SimulationController) {
   const dispose = vi.spyOn(Canvas2DRenderer.prototype, 'dispose');
   const render = vi.spyOn(Canvas2DRenderer.prototype, 'render').mockImplementation(() => {});
   const preview = vi.spyOn(Canvas2DRenderer.prototype, 'drawPreview').mockImplementation(() => {});
-  const canvas = { style: {}, getContext: () => ({}) } as unknown as HTMLCanvasElement;
+  // WebGL2 を利用できない環境として、Canvas2D へフォールバックさせる
+  const canvas = Object.assign(new EventTarget(), {
+    style: {},
+    getContext: (type: string) => (type === '2d' ? {} : null),
+  }) as unknown as HTMLCanvasElement;
   const detach = controller.attach(canvas);
   controller.resize(816, 560, 1);
   return {
+    canvas,
     cancel,
     dispose,
     render,
@@ -121,4 +126,119 @@ it('再生中の描画は設定・未変化のホバーを再通知せず、統�
   detach();
   expect(cancel).toHaveBeenCalledOnce();
   expect(dispose).toHaveBeenCalledOnce();
+});
+
+it('WebGL2 を利用できなければ、使用中の方式として Canvas2D を公開する', () => {
+  const controller = new SimulationController();
+  expect(controller.ui.getSnapshot()).toMatchObject({
+    preferredBackend: 'webgl2',
+    activeBackend: null,
+  });
+  const { canvas, render, advance, detach } = attach(controller);
+  expect(controller.ui.getSnapshot()).toMatchObject({
+    preferredBackend: 'webgl2',
+    activeBackend: 'canvas2d',
+  });
+  advance(10);
+  advance(10);
+  const drawn = render.mock.calls.length;
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  advance(10);
+  expect(render).toHaveBeenCalledTimes(drawn + 1);
+  detach();
+  expect(controller.ui.getSnapshot().activeBackend).toBeNull();
+});
+
+/** デモの配置を消し、`(x, y)` に既定のブラシで 1 セルずつ置く。 */
+function draw(controller: SimulationController, ...cells: { x: number; y: number }[]) {
+  controller.clear();
+  for (const cell of cells) controller.stroke(cell, cell);
+}
+
+function aliveAt(controller: SimulationController, x: number, y: number) {
+  controller.setHover({ x, y });
+  return controller.hover.getSnapshot().cell?.alive;
+}
+
+it('トポロジの切替は盤面の中央と原点を対応させ、往復でセル・世代・設定を保つ', () => {
+  const controller = new SimulationController();
+  controller.setOptions({ boundary: 'fixed', worldSeed: 9 });
+  controller.clear();
+  controller.stepOnce();
+  controller.stroke({ x: 0, y: 0 }, { x: 0, y: 0 });
+  controller.stroke({ x: 95, y: 63 }, { x: 95, y: 63 });
+  controller.setTopology('infinite');
+  expect(controller.ui.getSnapshot().options.topology).toBe('infinite');
+  expect(aliveAt(controller, -48, -32)).toBe(true);
+  expect(aliveAt(controller, 47, 31)).toBe(true);
+  expect(() => controller.resizeWorld(16, 16)).toThrow();
+  controller.setTopology('finite');
+  expect(controller.ui.getSnapshot().options).toMatchObject({
+    topology: 'finite',
+    width: 96,
+    height: 64,
+    boundary: 'fixed',
+    worldSeed: 9,
+  });
+  expect(aliveAt(controller, 0, 0)).toBe(true);
+  expect(aliveAt(controller, 95, 63)).toBe(true);
+  expect(controller.stats.getSnapshot()).toMatchObject({ stepCount: 1, population: 2 });
+});
+
+it('有限へ戻すとき、原点から離れていても盤面に収まるパターンは失わない', () => {
+  const controller = new SimulationController();
+  controller.setTopology('infinite');
+  draw(controller, { x: 1000, y: -500 }, { x: 1010, y: -490 });
+  controller.setTopology('finite');
+  expect(controller.stats.getSnapshot().population).toBe(2);
+  expect(aliveAt(controller, 85, 0)).toBe(true);
+  expect(aliveAt(controller, 95, 10)).toBe(true);
+
+  controller.setTopology('infinite');
+  draw(controller, { x: 0, y: 0 }, { x: 5000, y: 0 });
+  controller.setTopology('finite');
+  expect(controller.stats.getSnapshot().population).toBe(1);
+  expect(aliveAt(controller, 48, 32)).toBe(true);
+});
+
+it('無限ワールドでは負座標に描画・スタンプ・スポイトでき、外枠なしで描画する', () => {
+  const controller = new SimulationController();
+  controller.setTopology('infinite');
+  controller.clear();
+  const { render, preview, advance, detach } = attach(controller);
+  const at = { x: -100, y: -200 };
+  controller.setBrush({ brushColor: 0x123456, brushSize: 3 });
+  controller.setHover(at);
+  advance(10);
+  expect(render.mock.lastCall?.[2].finiteBounds).toBeUndefined();
+  expect(preview.mock.lastCall?.[1]).toHaveLength(9);
+  controller.stroke(at, at);
+  expect(controller.hover.getSnapshot().cell).toMatchObject({ ...at, inside: true, alive: true });
+  controller.setBrush({ tool: 'eyedropper', brushColor: 0 });
+  controller.click(at);
+  expect(controller.ui.getSnapshot().brushColor).toBe(0x123456);
+  controller.setBrush({ tool: 'stamp', stampId: 'glider' });
+  controller.click({ x: -300, y: -300 });
+  expect(controller.stats.getSnapshot().population).toBe(14);
+  detach();
+});
+
+it('無限ワールドのカメラリセットは全生存セルに合わせ、なければ原点へ戻る', () => {
+  const controller = new SimulationController();
+  controller.resize(848, 448, 1);
+  controller.setTopology('infinite');
+  draw(controller, { x: -300, y: 100 }, { x: -201, y: 119 });
+  controller.resetCamera();
+  expect(controller.camera).toMatchObject({ x: -250, y: 110, cellSize: 8 });
+  controller.zoomAt(2, 0, 0);
+  controller.clear();
+  controller.resetCamera();
+  expect(controller.camera).toMatchObject({ x: 0, y: 0, cellSize: 8 });
+});
+
+it('シナリオを読み込むと、その条件どおり有限ワールドへ戻る', () => {
+  const controller = new SimulationController();
+  controller.setTopology('infinite');
+  controller.loadScenario('dueling-guns');
+  expect(controller.ui.getSnapshot().options).toMatchObject({ topology: 'finite', width: 88 });
 });

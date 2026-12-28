@@ -52,8 +52,9 @@ describe('生成とオプション', () => {
     expect(() => new FiniteWorldEngine({ height: 8.5 })).toThrow(RangeError);
   });
 
-  it('infinite は M3 予定のエラーになる', () => {
-    expect(() => createWorldEngine({ topology: 'infinite' })).toThrow(/M3/);
+  it('ファクトリは有限ワールドを生成し、有限エンジンは infinite を拒否する', () => {
+    expect(createWorldEngine()).toBeInstanceOf(FiniteWorldEngine);
+    expect(() => new FiniteWorldEngine({ topology: 'infinite' })).toThrow();
   });
 
   it('setOptions は値を正規化し、不正な変更では状態を変えない', () => {

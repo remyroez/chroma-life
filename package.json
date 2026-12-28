@@ -11,6 +11,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "test": "vitest run",
+    "bench": "vitest bench --run",
     "test:watch": "vitest"
   },
   "dependencies": {

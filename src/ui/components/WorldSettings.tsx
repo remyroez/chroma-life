@@ -5,12 +5,18 @@ import {
   OPTION_VALUES,
   parseHexColor,
   type WorldOptions,
+  type WorldTopology,
 } from '../../core';
 import { useController, useStore } from '../controller/context';
 import { MAX_WORLD_SIZE } from '../controller/controller';
 import { Button, fieldClass, RuleInput, Section } from './common';
 
 type SelectKey = 'boundary' | 'birthMode' | 'survivalMode' | 'ruleBlendMode' | 'colorBlendMode';
+
+const TOPOLOGIES: readonly { id: WorldTopology; label: string }[] = [
+  { id: 'finite', label: '有限' },
+  { id: 'infinite', label: '無限' },
+];
 
 const SELECT_LABELS: Record<SelectKey, string> = {
   boundary: '境界条件',
@@ -34,16 +40,18 @@ const VALUE_LABELS: Record<string, string> = {
 export function WorldSettings() {
   const controller = useController();
   const { options } = useStore(controller.ui);
+  const finite = options.topology === 'finite';
   const [width, setWidth] = useState(String(options.width));
   const [height, setHeight] = useState(String(options.height));
   const [seed, setSeed] = useState(String(options.worldSeed));
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!finite) return;
     setWidth(String(options.width));
     setHeight(String(options.height));
     setError('');
-  }, [options.width, options.height]);
+  }, [finite, options.width, options.height]);
 
   useEffect(() => {
     setSeed(String(options.worldSeed));
@@ -103,16 +111,36 @@ export function WorldSettings() {
 
   return (
     <Section title="ワールド設定">
-      <div className="flex items-center gap-1">
-        {sizeInput('幅', width, setWidth)}
-        <span className="text-slate-500">×</span>
-        {sizeInput('高さ', height, setHeight)}
-        <Button className="shrink-0" onClick={rebuild}>
-          再生成
-        </Button>
+      <div className="grid grid-cols-2 gap-1">
+        {TOPOLOGIES.map(({ id, label }) => (
+          <Button
+            key={id}
+            active={options.topology === id}
+            onClick={() => {
+              setError('');
+              controller.setTopology(id);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
       </div>
-      {error && <p className="text-rose-400 text-xs">{error}</p>}
-      {(Object.keys(SELECT_LABELS) as SelectKey[]).map(select)}
+      {finite && (
+        <>
+          <div className="flex items-center gap-1">
+            {sizeInput('幅', width, setWidth)}
+            <span className="text-slate-500">×</span>
+            {sizeInput('高さ', height, setHeight)}
+            <Button className="shrink-0" onClick={rebuild}>
+              再生成
+            </Button>
+          </div>
+          {error && <p className="text-rose-400 text-xs">{error}</p>}
+        </>
+      )}
+      {(Object.keys(SELECT_LABELS) as SelectKey[])
+        .filter((key) => finite || key !== 'boundary')
+        .map(select)}
       <label className="flex items-center gap-2 text-slate-300 text-xs">
         <input
           type="checkbox"

@@ -1,4 +1,5 @@
 import { DEMO_SCENARIOS, formatHexColor, PATTERN_STAMPS, parseHexColor } from '../../core';
+import type { RendererBackend } from '../../renderer';
 import { useController, useStore } from '../controller/context';
 import type { Tool } from '../controller/controller';
 import { BRUSH_SIZES } from '../controller/editing';
@@ -10,6 +11,11 @@ const TOOLS: readonly { id: Tool; label: string; key: string }[] = [
   { id: 'eyedropper', label: 'スポイト', key: 'I' },
   { id: 'stamp', label: 'スタンプ', key: 'S' },
   { id: 'hand', label: 'ハンド', key: 'H' },
+];
+
+const BACKENDS: readonly { id: RendererBackend; label: string }[] = [
+  { id: 'webgl2', label: 'WebGL2' },
+  { id: 'canvas2d', label: 'Canvas2D' },
 ];
 
 const SWATCHES = [
@@ -88,6 +94,23 @@ export function ToolPalette() {
           <input type="checkbox" checked={ui.showGrid} onChange={() => controller.toggleGrid()} />
           グリッド線 (G)
         </label>
+        <div className="flex items-center gap-1">
+          <span className="mr-auto text-slate-400 text-xs">描画方式</span>
+          {BACKENDS.map(({ id, label }) => (
+            <Button
+              key={id}
+              active={ui.activeBackend === id}
+              onClick={() => controller.setPreferredBackend(id)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        {ui.activeBackend !== null && ui.activeBackend !== ui.preferredBackend && (
+          <p className="text-amber-300 text-xs">
+            WebGL2 を利用できないため、Canvas2D で描画しています。
+          </p>
+        )}
       </Section>
 
       <Section title="スタンプ">

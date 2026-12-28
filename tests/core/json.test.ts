@@ -56,7 +56,7 @@ describe('JSON v1', () => {
     ]);
   });
 
-  it('infinite はデータとして解析でき、エンジン復元は未実装エラー', () => {
+  it('infinite はサイズと境界条件がなくても復元できる', () => {
     const { width: _w, height: _h, boundary: _b, ...world } = serializeWorldToJson(sample()).world;
     const json = {
       ...serializeWorldToJson(sample()),
@@ -64,7 +64,9 @@ describe('JSON v1', () => {
       cells: [[-100, 2147483647, 0, 0]],
     };
     expect(parseWorldJson(json).cells).toEqual([[-100, 2147483647, 0x38bdf8, 0x01808]]);
-    expect(() => deserializeWorldFromJson(json)).toThrow(/M3/);
+    const { engine } = deserializeWorldFromJson(json);
+    expect(engine.topology).toBe('infinite');
+    expect(engine.getCell(-100, 2147483647).color).toBe(0x38bdf8);
   });
 
   // biome-ignore lint/suspicious/noExplicitAny: 不正な入力を作るため

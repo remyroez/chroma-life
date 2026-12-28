@@ -2,6 +2,7 @@ import type { Camera as CameraState } from './types';
 
 export const MIN_CELL_SIZE = 0.25;
 export const MAX_CELL_SIZE = 48;
+export const DEFAULT_CELL_SIZE = 8;
 
 export interface Point {
   x: number;
@@ -39,7 +40,7 @@ export class Camera implements CameraState {
   y: number;
   cellSize: number;
 
-  constructor(x = 0, y = 0, cellSize = 8) {
+  constructor(x = 0, y = 0, cellSize = DEFAULT_CELL_SIZE) {
     this.x = x;
     this.y = y;
     this.cellSize = clampCellSize(cellSize);
@@ -99,13 +100,30 @@ export class Camera implements CameraState {
     vpHeight: number,
     padding = 24,
   ): void {
-    this.x = worldWidth / 2;
-    this.y = worldHeight / 2;
+    this.fitBounds(
+      { minX: 0, minY: 0, maxX: worldWidth, maxY: worldHeight },
+      vpWidth,
+      vpHeight,
+      padding,
+    );
+  }
+
+  /** 矩形（`maxX` / `maxY` は右端・下端のセルの外側の辺）が中央に収まるようにする。 */
+  fitBounds(bounds: WorldBounds, vpWidth: number, vpHeight: number, padding = 24): void {
+    this.x = (bounds.minX + bounds.maxX) / 2;
+    this.y = (bounds.minY + bounds.maxY) / 2;
     this.cellSize = clampCellSize(
       Math.min(
-        Math.max(1, vpWidth - padding * 2) / worldWidth,
-        Math.max(1, vpHeight - padding * 2) / worldHeight,
+        Math.max(1, vpWidth - padding * 2) / (bounds.maxX - bounds.minX),
+        Math.max(1, vpHeight - padding * 2) / (bounds.maxY - bounds.minY),
       ),
     );
+  }
+
+  /** ワールド座標 `(x, y)` を標準倍率で中央に表示する。 */
+  centerOn(x: number, y: number): void {
+    this.x = x;
+    this.y = y;
+    this.cellSize = DEFAULT_CELL_SIZE;
   }
 }

@@ -1,4 +1,5 @@
 import { FiniteWorldEngine } from './finite-world';
+import { InfiniteWorldEngine } from './infinite-world';
 import { createDefaultWorldOptions } from './options';
 import type { WorldEngine, WorldOptions } from './types';
 
@@ -13,8 +14,7 @@ export function createWorldEngine(
   initialStep = 0,
 ): WorldEngine {
   const resolved = createDefaultWorldOptions(options);
-  if (resolved.topology === 'infinite') {
-    throw new Error('無限ワールド（topology: "infinite"）は未実装です（M3 で実装予定）');
-  }
-  return new FiniteWorldEngine(resolved, initialStep);
+  return resolved.topology === 'infinite'
+    ? new InfiniteWorldEngine(resolved, initialStep)
+    : new FiniteWorldEngine(resolved, initialStep);
 }

@@ -144,3 +144,20 @@ it('シード確定で編集中の寸法を失わず、再生成後も設定を�
     boundary: 'fixed',
   });
 });
+
+it('無限へ切り替えるとサイズと境界条件を隠し、有限へ戻すと直前の値で復元する', () => {
+  change(input('幅'), '7');
+  click('再生成');
+  expect(document.body.textContent).toMatch(/以上の整数/);
+  click('無限');
+  expect(controller.ui.getSnapshot().options.topology).toBe('infinite');
+  expect(input('幅')).toBeNull();
+  expect(document.body.textContent).not.toMatch(/境界条件|再生成|以上の整数/);
+  expect(document.body.textContent).toContain('誕生の集約');
+  click('有限');
+  expect(controller.ui.getSnapshot().options).toMatchObject({ topology: 'finite', width: 96 });
+  expect(input('幅').value).toBe('96');
+  expect(input('高さ').value).toBe('64');
+  expect(document.body.textContent).toContain('境界条件');
+  expect(document.body.textContent).not.toMatch(/以上の整数/);
+});
