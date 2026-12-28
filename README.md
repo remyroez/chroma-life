@@ -2,6 +2,8 @@
 
 セルごとに「色」と「ルール」を保持し、周囲セルのルール判定と遺伝・ブレンドによって生態系が変化する、コンウェイのライフゲーム拡張 Web アプリ。
 
+* **Demo (GitHub Pages)**: https://remyroez.github.io/chroma-life/
+
 ## 主な機能（Phase 1）
 
 * **マルチカラー＆マルチルール進化エンジン（`src/core/`）**
